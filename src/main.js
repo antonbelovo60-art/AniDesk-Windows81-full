@@ -312,7 +312,10 @@ async function createWindow() {
   if (isDev()) {
     mainWindow.loadURL('http://localhost:8080/');
   } else {
-    const { default: serve } = await import('electron-serve');
+    // Resolve electron-serve by its explicit path inside app.asar. This avoids
+    // package-name resolution failures in Electron 22's Node.js 16 ESM loader.
+    const serveModulePath = path.join(app.getAppPath(), 'node_modules', 'electron-serve', 'index.js');
+    const { default: serve } = await import(serveModulePath);
     const publicDirectory = path.join(app.getAppPath(), 'public');
     startupLog('[LOAD] registering electron-serve', 'directory=' + publicDirectory);
     const loadURL = serve({ directory: publicDirectory });
