@@ -11,6 +11,26 @@ for (const name of ['ReadableStream', 'WritableStream', 'TransformStream']) {
 const path = require('node:path')
 const fs = require('fs');
 
+// Startup diagnostics are written even when the renderer never creates a window.
+let startupLogPath;
+function startupLog(...values) {
+  const line = new Date().toISOString() + ' ' + values.map(value =>
+    value instanceof Error ? (value.stack || value.message) : String(value)
+  ).join(' ') + '\n';
+  try {
+    if (!startupLogPath) {
+      startupLogPath = path.join(app.getPath('userData'), 'startup.log');
+      fs.mkdirSync(path.dirname(startupLogPath), { recursive: true });
+    }
+    fs.appendFileSync(startupLogPath, line, 'utf8');
+  } catch {}
+  try { console.log(line.trimEnd()); } catch {}
+}
+process.on('uncaughtException', error => startupLog('[uncaughtException]', error));
+process.on('unhandledRejection', error => startupLog('[unhandledRejection]', error));
+
+startupLog('[BOOT] process started', 'execPath=' + process.execPath, 'cwd=' + process.cwd(), 'arch=' + process.arch, 'appPackaged=' + app.isPackaged);
+
 const isSquirrelInstall = process.platform === 'win32' && app.isPackaged &&
   fs.existsSync(path.resolve(path.dirname(process.execPath), '..', 'Update.exe'));
 if (isSquirrelInstall && require('electron-squirrel-startup')) return;
@@ -248,10 +268,23 @@ async function createWindow() {
       additionalArguments: SettingsFirst.EnableDevTools ? ['--anidesk-log-api'] : [],
     },
     icon: "./public/assets/icons/anidesk-icon.png",
-    show: false,
+    show: true,
   });
 
   const contents = mainWindow.webContents;
+  startupLog('[WINDOW] created', 'appPath=' + app.getAppPath(), 'publicExists=' + fs.existsSync(path.join(app.getAppPath(), 'public')), 'indexExists=' + fs.existsSync(path.join(app.getAppPath(), 'public', 'index.html')));
+  contents.on('did-start-loading', () => startupLog('[RENDERER] did-start-loading'));
+  contents.on('did-finish-load', () => startupLog('[RENDERER] did-finish-load', 'url=' + contents.getURL()));
+  contents.on('did-fail-load', (_event, code, description, url, isMainFrame) =>
+    startupLog('[RENDERER] did-fail-load', 'code=' + code, 'description=' + description, 'url=' + url, 'mainFrame=' + isMainFrame));
+  contents.on('render-process-gone', (_event, details) =>
+    startupLog('[RENDERER] render-process-gone', JSON.stringify(details)));
+  contents.on('console-message', (_event, level, message, line, sourceId) =>
+    startupLog('[CONSOLE]', 'level=' + level, message, 'line=' + line, sourceId));
+  mainWindow.on('show', () => startupLog('[WINDOW] show'));
+  mainWindow.on('hide', () => startupLog('[WINDOW] hide'));
+  mainWindow.on('unresponsive', () => startupLog('[WINDOW] unresponsive'));
+  mainWindow.on('closed', () => startupLog('[WINDOW] closed'));
   function restrictNavigation(event) {
     if (!isAppUrl(event.url)) event.preventDefault();
   }
@@ -266,19 +299,35 @@ async function createWindow() {
   });
 
   mainWindow.once('ready-to-show', () => {
+    startupLog('[WINDOW] ready-to-show');
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
   });
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      startupLog('[WINDOW] forcing show after timeout');
+      mainWindow.show();
+    }
+  }, 2500);
 
   if (isDev()) {
     mainWindow.loadURL('http://localhost:8080/');
   } else {
     const { default: serve } = await import('electron-serve');
-    const loadURL = serve({ directory: './public' });
+    const publicDirectory = path.join(app.getAppPath(), 'public');
+    startupLog('[LOAD] registering electron-serve', 'directory=' + publicDirectory);
+    const loadURL = serve({ directory: publicDirectory });
     await loadURL(mainWindow);
+    startupLog('[LOAD] electron-serve loadURL resolved', 'url=' + mainWindow.webContents.getURL());
   }
 }
 
-app.on('ready', createWindow);
+app.on('ready', () => {
+  startupLog('[APP] ready', 'userData=' + app.getPath('userData'));
+  createWindow().catch(error => {
+    startupLog('[APP] createWindow failed', error);
+    try { dialog.showErrorBox('AniDesk — ошибка запуска', String(error && (error.stack || error))); } catch {}
+  });
+});
 
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit()
