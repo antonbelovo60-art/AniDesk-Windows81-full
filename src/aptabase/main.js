@@ -1,4 +1,5 @@
-const { app, net } = require("electron");
+const { app } = require("electron");
+const { fetch } = require("undici");
 const { newSessionId } = require("./lib/session");
 
 const EVENT_URL = "https://eu.aptabase.com/api/v0/event";
@@ -39,13 +40,13 @@ async function sendEvents() {
     lastEventAt = now;
 
     activeRequest = new AbortController();
+    const request = activeRequest;
+    const timeout = setTimeout(() => request.abort(), 8000);
     try {
-      const response = await net.fetch(EVENT_URL, {
+      const response = await fetch(EVENT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json", "App-Key": APP_KEY },
-        credentials: "omit",
-        redirect: "error",
-        signal: AbortSignal.any([activeRequest.signal, AbortSignal.timeout(8000)]),
+        signal: request.signal,
         body: JSON.stringify({
           timestamp: new Date(now).toISOString(),
           sessionId,
@@ -61,9 +62,10 @@ async function sendEvents() {
       if (!response.ok) console.warn("[Analytics] HTTP", response.status);
       await response.body?.cancel();
     } catch {
-      if (!activeRequest.signal.aborted) console.warn("[Analytics] Request failed");
+      if (!request.signal.aborted) console.warn("[Analytics] Request failed");
     } finally {
-      activeRequest = undefined;
+      clearTimeout(timeout);
+      if (activeRequest === request) activeRequest = undefined;
     }
   }
 }
