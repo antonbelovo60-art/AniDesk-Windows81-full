@@ -8,8 +8,6 @@ if (isSquirrelInstall && require('electron-squirrel-startup')) return;
 
 const { randomUUID } = require('node:crypto');
 const { fetch } = require('undici');
-const serve = require('electron-serve').default;
-const loadURL = serve({ directory: './public' });
 const rpc = require("@xhayper/discord-rpc");
 const { setAnalyticsEnabled, trackEvent } = require("./aptabase/main");
 const { Anixart, KodikParser, SibnetParser, AniLibriaParser } = require('anixartjs');
@@ -223,7 +221,7 @@ function isActivity(activity) {
   });
 }
 
-function createWindow() {
+async function createWindow() {
   mainWindow = new BrowserWindow({
     titleBarStyle: 'hidden',
     width: 1280,
@@ -255,7 +253,9 @@ function createWindow() {
   if (isDev()) {
     mainWindow.loadURL('http://localhost:8080/');
   } else {
-    loadURL(mainWindow);
+    const { default: serve } = await import('electron-serve');
+    const loadURL = serve({ directory: './public' });
+    await loadURL(mainWindow);
   }
 
   mainWindow.on('closed', function () {
