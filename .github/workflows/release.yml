@@ -1,6 +1,7 @@
 name: Build Windows 8.1 x86
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - windows-8.1-ia32
