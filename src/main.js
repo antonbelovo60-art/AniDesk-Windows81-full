@@ -7,6 +7,7 @@ const isSquirrelInstall = process.platform === 'win32' && app.isPackaged &&
 if (isSquirrelInstall && require('electron-squirrel-startup')) return;
 
 const { randomUUID } = require('node:crypto');
+const { fetch } = require('undici');
 const serve = require('electron-serve').default;
 const loadURL = serve({ directory: './public' });
 const rpc = require("@xhayper/discord-rpc");
@@ -163,6 +164,14 @@ trackEvent("app_started");
 
 function isDev() {
   return !app.isPackaged;
+}
+
+function throwIfAborted(signal) {
+  if (signal && signal.aborted) {
+    const error = new Error('The operation was aborted');
+    error.name = 'AbortError';
+    throw error;
+  }
 }
 
 function canParseUrl(value) {
@@ -369,7 +378,7 @@ function handleMediaParser(channel, parser, allowRequest, allowRedirects = false
         fetch: async (input, init) => {
           let url = new URL(input);
           for (let redirects = 0; ; redirects++) {
-            init?.signal?.throwIfAborted();
+            throwIfAborted(init?.signal);
             if (url.username || url.password || !allowRequest(url, page)) {
               throw new Error("Invalid media request URL");
             }
