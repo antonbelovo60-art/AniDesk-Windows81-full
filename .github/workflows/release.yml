@@ -1,4 +1,5 @@
 name: Build Windows 8.1 x86
+run-name: AniDesk Windows x86 build
 
 on:
   workflow_dispatch:
