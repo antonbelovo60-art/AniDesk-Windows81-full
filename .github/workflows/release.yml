@@ -15,6 +15,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      npm_config_arch: ia32
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,7 +36,24 @@ jobs:
         run: npm run build
 
       - name: Make Windows x86 installer
-        run: npm run make -- --arch=ia32
+        run: npx electron-forge make --arch=ia32
+
+      - name: Verify packaged executable is x86
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path out -Filter anidesk.exe -Recurse |
+            Where-Object { $_.FullName -notmatch 'squirrel\.windows' } |
+            Select-Object -First 1
+          if (-not $exe) {
+            throw "Packaged AniDesk executable was not found."
+          }
+          $bytes = [System.IO.File]::ReadAllBytes($exe.FullName)
+          $peOffset = [System.BitConverter]::ToInt32($bytes, 0x3c)
+          $machine = [System.BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          if ($machine -ne 0x14c) {
+            throw ("Expected IA32 executable (0x14c), got 0x{0:x4}: {1}" -f $machine, $exe.FullName)
+          }
+          Write-Host ("Verified IA32 executable: {0}" -f $exe.FullName)
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
