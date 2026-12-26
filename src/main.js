@@ -259,6 +259,16 @@ async function createWindow() {
   contents.on('will-redirect', restrictNavigation);
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
+  // Register window lifecycle listeners before navigation starts.
+  // With a fast local app:// load, ready-to-show can fire before loadURL resolves.
+  mainWindow.on('closed', function () {
+    mainWindow = null
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+  });
+
   if (isDev()) {
     mainWindow.loadURL('http://localhost:8080/');
   } else {
@@ -266,14 +276,6 @@ async function createWindow() {
     const loadURL = serve({ directory: './public' });
     await loadURL(mainWindow);
   }
-
-  mainWindow.on('closed', function () {
-    mainWindow = null
-  });
-
-  mainWindow.once('ready-to-show', async () => {
-    mainWindow.show()
-  });
 }
 
 app.on('ready', createWindow);
