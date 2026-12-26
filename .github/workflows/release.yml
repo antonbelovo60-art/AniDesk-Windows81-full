@@ -2,6 +2,8 @@ name: Build and Release
 
 on:
   push:
+    branches:
+      - windows-8.1-ia32
     tags:
       - 'v*'
 
@@ -58,7 +60,7 @@ jobs:
 
       - name: Make Windows 8.1 x86 installer
         if: runner.os == 'Windows'
-        run: npm run make -- --arch=ia32 --targets=@electron-forge/maker-squirrel
+        run: npm run make -- --arch=ia32
 
       - name: Make other distributables
         if: runner.os != 'Windows'
