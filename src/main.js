@@ -1,4 +1,13 @@
 const { app, BrowserWindow, ipcMain, shell, autoUpdater, dialog } = require('electron')
+
+// Electron 22 ships Node.js 16, where Web Streams are not exposed globally.
+// Some bundled dependencies (notably Undici) expect these globals during import.
+const webStreams = require('node:stream/web');
+for (const name of ['ReadableStream', 'WritableStream', 'TransformStream']) {
+  if (typeof globalThis[name] === 'undefined' && webStreams[name]) {
+    globalThis[name] = webStreams[name];
+  }
+}
 const path = require('node:path')
 const fs = require('fs');
 
