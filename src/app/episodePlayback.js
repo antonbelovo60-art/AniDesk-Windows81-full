@@ -1,5 +1,17 @@
 import utils from "./utils";
 
+function canParseUrl(value) {
+    try { new URL(value); return true; } catch { return false; }
+}
+
+function throwIfAborted(signal) {
+    if (signal?.aborted) {
+        const error = new Error("The operation was aborted");
+        error.name = "AbortError";
+        throw error;
+    }
+}
+
 export function getStreamFormat({ src, type }) {
     const mime = type?.split(";")[0].trim().toLowerCase();
     if (mime === "hls" || mime?.endsWith("mpegurl")) return "hls";
@@ -12,7 +24,7 @@ export function getStreamFormat({ src, type }) {
 }
 
 export async function getEpisodePlayback(url, sourceName, preferredQuality, signal) {
-    signal?.throwIfAborted();
+    throwIfAborted(signal);
     let links;
     switch (sourceName) {
         case "Kodik":
@@ -26,14 +38,14 @@ export async function getEpisodePlayback(url, sourceName, preferredQuality, sign
             links = await window.mediaParser.sibnet(url);
             break;
     }
-    signal?.throwIfAborted();
+    throwIfAborted(signal);
 
     const qualities = {};
     for (const [quality, variants] of Object.entries(links ?? {})) {
         const source = variants.find((variant) => variant.src);
         if (source) {
             const src = source.src.startsWith("//") ? `https:${source.src}` : source.src;
-            if (URL.canParse(src)) qualities[quality] = { src, type: source.type };
+            if (canParseUrl(src)) qualities[quality] = { src, type: source.type };
         }
     }
 
