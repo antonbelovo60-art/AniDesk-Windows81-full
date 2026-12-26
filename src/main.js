@@ -165,8 +165,12 @@ function isDev() {
   return !app.isPackaged;
 }
 
+function canParseUrl(value) {
+  try { new URL(value); return true; } catch { return false; }
+}
+
 function isAppUrl(value) {
-  const url = URL.canParse(value) && new URL(value);
+  const url = canParseUrl(value) && new URL(value);
   return url && !url.username && !url.password && (isDev()
     ? url.protocol === 'http:' && url.origin === 'http://localhost:8080'
     : url.protocol === 'app:' && url.host === '-');
@@ -185,7 +189,7 @@ function handle(channel, callback) {
 }
 
 function httpsUrl(value) {
-  if (!isText(value, 2081) || !URL.canParse(value)) return null;
+  if (!isText(value, 2081) || !canParseUrl(value)) return null;
   const url = new URL(value);
   return url.protocol === 'https:' && !url.username && !url.password ? url : null;
 }
