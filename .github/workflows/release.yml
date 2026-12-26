@@ -17,9 +17,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact: AniDesk-${{ github.ref_name }}-win32
+            artifact: AniDesk-${{ github.ref_name }}-win32-ia32
             package_manager: npm
-            install: npm ci
+            install: npm install --no-audit --no-fund
           - os: ubuntu-24.04
             artifact: AniDesk-${{ github.ref_name }}-linux
             package_manager: pnpm
@@ -38,7 +38,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.17.0
 
       - name: Setup pnpm
         if: matrix.package_manager == 'pnpm'
@@ -56,7 +56,12 @@ jobs:
       - name: Build renderer
         run: ${{ matrix.package_manager }} run build
 
-      - name: Make distributables
+      - name: Make Windows 8.1 x86 installer
+        if: runner.os == 'Windows'
+        run: npm run make -- --arch=ia32 --targets=@electron-forge/maker-squirrel
+
+      - name: Make other distributables
+        if: runner.os != 'Windows'
         run: ${{ matrix.package_manager }} run make
 
       - name: Upload build artifacts
