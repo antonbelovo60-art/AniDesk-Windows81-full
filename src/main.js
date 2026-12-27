@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, autoUpdater, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, autoUpdater, dialog, protocol } = require('electron')
 
 // Electron 22 ships Node.js 16, where Web Streams are not exposed globally.
 // Some bundled dependencies (notably Undici) expect these globals during import.
@@ -9,7 +9,6 @@ for (const name of ['ReadableStream', 'WritableStream', 'TransformStream']) {
   }
 }
 const path = require('node:path')
-const { pathToFileURL } = require('node:url')
 const fs = require('fs');
 
 // Startup diagnostics are written even when the renderer never creates a window.
@@ -29,6 +28,8 @@ function startupLog(...values) {
 }
 process.on('uncaughtException', error => startupLog('[uncaughtException]', error));
 process.on('unhandledRejection', error => startupLog('[unhandledRejection]', error));
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 startupLog('[BOOT] process started', 'execPath=' + process.execPath, 'cwd=' + process.cwd(), 'arch=' + process.arch, 'appPackaged=' + app.isPackaged);
 
@@ -313,15 +314,30 @@ async function createWindow() {
   if (isDev()) {
     mainWindow.loadURL('http://localhost:8080/');
   } else {
-    // Resolve electron-serve by its explicit path inside app.asar. This avoids
-    // package-name resolution failures in Electron 22's Node.js 16 ESM loader.
-    const serveModulePath = path.join(app.getAppPath(), 'node_modules', 'electron-serve', 'index.js');
-    const { default: serve } = await import(pathToFileURL(serveModulePath).href);
-    const publicDirectory = path.join(app.getAppPath(), 'public');
-    startupLog('[LOAD] registering electron-serve', 'directory=' + publicDirectory);
-    const loadURL = serve({ directory: publicDirectory });
-    await loadURL(mainWindow);
-    startupLog('[LOAD] electron-serve loadURL resolved', 'url=' + mainWindow.webContents.getURL());
+    // Use Electron's built-in protocol API; dynamic ESM imports from app.asar
+    // are unreliable in Electron 22 / Node 16 on Windows 8.1.
+    const publicDirectory = path.resolve(app.getAppPath(), 'public');
+    protocol.registerFileProtocol('app', (request, callback) => {
+      try {
+        const requestUrl = new URL(request.url);
+        let pathname = decodeURIComponent(requestUrl.pathname);
+        if (!pathname || pathname === '/') pathname = '/index.html';
+        let filePath = path.resolve(publicDirectory, '.' + pathname);
+        const rootPrefix = publicDirectory.endsWith(path.sep) ? publicDirectory : publicDirectory + path.sep;
+        if (!filePath.toLowerCase().startsWith(rootPrefix.toLowerCase()) && filePath.toLowerCase() !== path.join(publicDirectory, 'index.html').toLowerCase()) {
+          callback({ error: -10 });
+          return;
+        }
+        if (!fs.existsSync(filePath) && !path.extname(filePath)) filePath = path.join(publicDirectory, 'index.html');
+        callback({ path: filePath });
+      } catch (error) {
+        startupLog('[LOAD] protocol request failed', error);
+        callback({ error: -2 });
+      }
+    });
+    startupLog('[LOAD] registering built-in app protocol', 'directory=' + publicDirectory);
+    await mainWindow.loadURL('app://-/index.html');
+    startupLog('[LOAD] app protocol loadURL resolved', 'url=' + mainWindow.webContents.getURL());
   }
 }
 
