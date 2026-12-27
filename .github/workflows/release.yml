@@ -10,7 +10,7 @@ on:
       - 'win81-*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path out -Filter anidesk.exe -Recurse |
-            Where-Object { $_.FullName -notmatch 'squirrel\.windows' } |
+            Where-Object { $_.FullName -notmatch 'squirrel\\.windows' } |
             Select-Object -First 1
           if (-not $exe) {
             throw "Packaged AniDesk executable was not found."
@@ -55,7 +55,16 @@ jobs:
           }
           Write-Host ("Verified IA32 executable: {0}" -f $exe.FullName)
 
-      - name: Upload installer
+      - name: Publish direct installer download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win81-poster-diagnostic-12
+          name: AniDesk Windows 8.1 x86 — poster diagnostic
+          prerelease: true
+          make_latest: false
+          files: out/make/squirrel.windows/ia32/anidesk-0.0.1-beta.8-win32.exe
+
+      - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: AniDesk-Windows81-ia32
