@@ -72,13 +72,13 @@
         onload={() => (isLoading = false)}
         onerror={(event) => {
             const image = event.currentTarget;
-            console.error("[POSTER] Image load failed", {
+            console.error("[POSTER] Image load failed " + JSON.stringify({
                 title: posterInfo?.title || "",
-                url: image?.currentSrc || posterInfo?.poster || "",
+                url: image?.currentSrc || image?.src || posterInfo?.poster || "",
                 complete: image?.complete,
                 naturalWidth: image?.naturalWidth,
                 naturalHeight: image?.naturalHeight,
-            });
+            }));
         }}
         style:opacity={isLoading ? 0 : 1}
     />
