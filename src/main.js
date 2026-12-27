@@ -9,6 +9,7 @@ for (const name of ['ReadableStream', 'WritableStream', 'TransformStream']) {
   }
 }
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 const fs = require('fs');
 
 // Startup diagnostics are written even when the renderer never creates a window.
@@ -315,7 +316,7 @@ async function createWindow() {
     // Resolve electron-serve by its explicit path inside app.asar. This avoids
     // package-name resolution failures in Electron 22's Node.js 16 ESM loader.
     const serveModulePath = path.join(app.getAppPath(), 'node_modules', 'electron-serve', 'index.js');
-    const { default: serve } = await import(serveModulePath);
+    const { default: serve } = await import(pathToFileURL(serveModulePath).href);
     const publicDirectory = path.join(app.getAppPath(), 'public');
     startupLog('[LOAD] registering electron-serve', 'directory=' + publicDirectory);
     const loadURL = serve({ directory: publicDirectory });
