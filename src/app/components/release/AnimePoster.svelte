@@ -7,6 +7,36 @@
     export let zIndex = 0;
 
     let isLoading = true;
+    let posterUrl = posterInfo?.poster || "";
+    let lastPoster = posterInfo?.poster || "";
+    let retryCount = 0;
+    let hasError = false;
+
+    $: if (posterInfo?.poster !== lastPoster) {
+        lastPoster = posterInfo?.poster || "";
+        posterUrl = lastPoster;
+        retryCount = 0;
+        isLoading = true;
+        hasError = false;
+    }
+
+    function retryPoster() {
+        if (retryCount < 2) {
+            retryCount += 1;
+            const separator = posterInfo.poster.includes("?") ? "&" : "?";
+            setTimeout(() => {
+                posterUrl = posterInfo.poster + separator + "poster_retry=" + retryCount;
+            }, retryCount * 2500);
+        } else {
+            hasError = true;
+            isLoading = false;
+            console.error("[POSTER] Retries exhausted " + JSON.stringify({
+                title: posterInfo?.title || "",
+                url: posterInfo?.poster || "",
+                attempts: retryCount + 1,
+            }));
+        }
+    }
 
     let posterStyles = [
         { color: "", text: "", borderEnabled: false },
@@ -62,12 +92,12 @@
     >
         {style.text}
     </div>
-    <div class="anime-poster-skeleton" class:hide={!isLoading}></div>
+    <div class="anime-poster-skeleton" class:hide={!isLoading || hasError}></div>
     <img
         class:anime-poster-shadow={shadow}
         width={size.width}
         height={size.height}
-        src={posterInfo.poster}
+        src={posterUrl}
         alt={posterInfo.title}
         onload={() => (isLoading = false)}
         onerror={(event) => {
@@ -78,13 +108,20 @@
                 complete: image?.complete,
                 naturalWidth: image?.naturalWidth,
                 naturalHeight: image?.naturalHeight,
+                retry: retryCount,
             }));
+            retryPoster();
         }}
+        class:poster-failed={hasError}
         style:opacity={isLoading ? 0 : 1}
     />
 </div>
 
 <style>
+    .anime-poster img.poster-failed {
+        display: none;
+    }
+
     .anime-poster img {
         border-radius: var(--border-radius);
         outline-color: var(--color);
