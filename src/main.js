@@ -38,7 +38,12 @@ const isSquirrelInstall = process.platform === 'win32' && app.isPackaged &&
 if (isSquirrelInstall && require('electron-squirrel-startup')) return;
 
 const { randomUUID } = require('node:crypto');
-const { fetch } = require('undici');
+const { fetch, Headers } = require('undici');
+
+// Electron 22 uses Node.js 16, which does not provide global fetch/Headers.
+// AnixartJS uses these globals internally for all API requests.
+if (typeof globalThis.fetch !== 'function') globalThis.fetch = fetch;
+if (typeof globalThis.Headers !== 'function') globalThis.Headers = Headers;
 const rpc = require("@xhayper/discord-rpc");
 const { setAnalyticsEnabled, trackEvent } = require("./aptabase/main");
 const { Anixart, KodikParser, SibnetParser, AniLibriaParser } = require('anixartjs');
