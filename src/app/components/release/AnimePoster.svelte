@@ -70,6 +70,16 @@
         src={posterInfo.poster}
         alt={posterInfo.title}
         onload={() => (isLoading = false)}
+        onerror={(event) => {
+            const image = event.currentTarget;
+            console.error("[POSTER] Image load failed", {
+                title: posterInfo?.title || "",
+                url: image?.currentSrc || posterInfo?.poster || "",
+                complete: image?.complete,
+                naturalWidth: image?.naturalWidth,
+                naturalHeight: image?.naturalHeight,
+            });
+        }}
         style:opacity={isLoading ? 0 : 1}
     />
 </div>
